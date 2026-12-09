@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantumViz — page options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#030208;--site:"Inter",system-ui,sans-serif;--serif:"Playfair Display",Georgia,serif;--vio:#9a6bff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:#fff;font-family:var(--site);-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:clamp(28px,6vw,88px) clamp(20px,6vw,88px)}
+.back{display:inline-block;font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:rgba(255,255,255,.88);border:1px solid rgba(244,239,230,.34);border-radius:99px;padding:9px 15px;background:rgba(0,0,0,.4);text-decoration:none}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(2.2rem,5vw,4rem);margin:48px 0 10px;letter-spacing:-.012em}
+p.lede{margin:0 0 44px;max-width:44em;color:rgba(255,255,255,.62);line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;max-width:1280px}
+a.card{display:flex;flex-direction:column;gap:12px;padding:26px 24px 24px;border:1px solid rgba(255,255,255,.14);border-radius:18px;background:linear-gradient(160deg,rgba(154,107,255,.10),rgba(255,255,255,.02));color:#fff;text-decoration:none;transition:border-color .25s,transform .25s,background .25s}
+a.card:hover,a.card:focus-visible{border-color:rgba(201,184,255,.7);transform:translateY(-3px);outline:none;background:linear-gradient(160deg,rgba(154,107,255,.2),rgba(255,255,255,.03))}
+.k{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:rgba(201,184,255,.8)}
+.t{font-family:var(--serif);font-size:1.7rem;line-height:1.1}
+.d{font-size:.95rem;line-height:1.55;color:rgba(255,255,255,.66)}
+.go{margin-top:auto;padding-top:8px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#fff}
+</style>
+</head>
+<body>
+<a class="back" href="../../projects/#quantumviz">&larr; Back</a>
+<h1>QuantumViz — two directions for the page</h1>
+<p class="lede">Same content in both, two different ideas. Open each, play with it, then tell me what you like, what you don&rsquo;t, and what you picture.</p>
+<div class="grid">
+  <a class="card" href="bloch/"><span class="k">Option A</span><span class="t">Bloch</span><span class="d">The page is a real Bloch sphere. The five features are scroll chapters that drive the qubit through real gates; you can drive it too.</span><span class="go">Open &rarr;</span></a>
+  <a class="card" href="refined/"><span class="k">Option D, refined</span><span class="t">Editorial, refined</span><span class="d">Option D with the 3D sphere as the hero, one consistent gutter, no italics, a centred ending, and a temporary switch for the screenshot placement and the background.</span><span class="go">Open &rarr;</span></a>
+  <a class="card" href="editorial/"><span class="k">Option D</span><span class="t">Editorial</span><span class="d">Cinematic and big-type: the product as a tilting glass plate over a violet glow, five full-screen chapters, a demo player to close.</span><span class="go">Open &rarr;</span></a>
+</div>
+</body>
+</html>

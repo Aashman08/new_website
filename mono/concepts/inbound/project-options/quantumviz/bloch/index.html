@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantumViz — Bloch</title>
+<meta name="theme-color" content="#030208">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<!--
+  QuantumViz project page, option "Bloch": the page is a Bloch sphere you can drive.
+
+  WHAT IS REAL
+   · One qubit as a statevector (α, β complex), evolved by exact unitaries: exp(-i d n·σ/2) in small increments, so every gate is applied along its true
+     continuous path (the rotation the gate is on the Bloch sphere). The Bloch vector is computed from the state: x = 2Re(α*β), y = 2Im(α*β), z = |α|²-|β|².
+   · The gate matrices shown are the standard ones (X, Y, Z, H, S, T, RY, RZ), and each is applied as the rotation it is: X, Y, Z: π about x, y, z;
+     H: π about (x+z)/√2; S: π/2 about z; T: π/4 about z; RY(θ), RZ(θ): θ about y, z. (They equal the matrices up to a global phase, which cannot be observed.)
+   · The amplitudes shown are in the usual gauge, α real and ≥ 0 (the global phase dropped), θ = 2·acos|α|, φ = arg β. P(0) = |α|², P(1) = |β|².
+   · "Measure ×1024" samples 1024 shots from the true Born probabilities with Math.random (finite-shot noise is real). Each shot is a fresh preparation of the
+     same state; the qubit on screen is not collapsed.
+   · The Qiskit lines are real QuantumCircuit methods (h, s, t, x, y, z, ry, rz).
+  WHAT IS ILLUSTRATIVE
+   · The idle motion: a slow, steady precession about a tilted axis n̂ (the Larmor/Rabi picture of a continuous drive). It is there so the qubit is never still.
+   · "Prepare |0⟩" between chapters is drawn as the shortest rotation back to the pole; a real reset is not a unitary (it is a measurement plus a correction).
+   · Each feature's gate sequence is chosen for its geometry, not taken from the product. This is one qubit in the browser, not QuantumViz's own output.
+-->
+<style>
+:root{--bg:#030208;--site:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--serif:"Playfair Display",Georgia,serif;--v:#9a6bff;--vp:#c9b8ff;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{background:var(--bg);scroll-snap-type:y proximity;scroll-behavior:auto}
+body{margin:0;background:var(--bg);color:#fff;font-family:var(--site);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;opacity:0;transition:opacity 1.5s ease}
+body.in{opacity:1}
+a{color:inherit;text-decoration:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;z-index:0;touch-action:pan-y;cursor:grab}
+#gl.drag{cursor:grabbing}
+.back{position:fixed;left:26px;top:24px;z-index:6;font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:rgba(255,255,255,.88);border:1px solid rgba(244,239,230,.34);border-radius:99px;padding:9px 15px;background:rgba(0,0,0,.4);transition:background .25s,color .25s,border-color .25s}
+.back:hover,.back:focus-visible{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.6);color:#fff;outline:none}
+
+/* the readout and the gate buttons: they ride beneath the sphere, on whichever side it is */
+#hud{position:fixed;left:0;top:0;z-index:4;width:520px;will-change:transform;padding:11px 13px 10px;border:1px solid rgba(201,184,255,.17);border-radius:16px;background:rgba(10,6,24,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:12px;color:rgba(255,255,255,.8);text-shadow:none}
+#hud .gates{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#hud button{font:600 12px var(--site);letter-spacing:.04em;color:#fff;min-width:34px;height:30px;padding:0 10px;border:1px solid rgba(255,255,255,.22);border-radius:99px;background:rgba(255,255,255,.03);cursor:pointer;transition:background .2s,border-color .2s}
+#hud button:hover,#hud button:focus-visible{background:rgba(154,107,255,.28);border-color:rgba(201,184,255,.7);outline:none}
+#hud button.on{background:rgba(154,107,255,.42);border-color:var(--vp)}
+#hud .sep{flex:1}
+#hud .read{display:grid;grid-template-columns:auto 1fr 1fr;gap:14px;margin-top:11px;align-items:start}
+#hud .lab{display:block;font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:rgba(201,184,255,.62);margin-bottom:6px;font-weight:600;white-space:nowrap}
+#hud .mrow{display:flex;align-items:center;gap:7px}
+#hud .pre{font:500 12px var(--mono);color:rgba(255,255,255,.7)}
+#hud .m{display:grid;grid-template-columns:repeat(2,auto);gap:3px 13px;padding:1px 9px;border-left:1.5px solid rgba(255,255,255,.5);border-right:1.5px solid rgba(255,255,255,.5);font:500 12.5px var(--mono);color:#fff;min-width:64px;text-align:center}
+#hud .m sup{font-size:9px}
+#hud .kv{display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:2px;font:500 12px var(--mono);color:#fff;white-space:nowrap}
+#hud .kv i{font:italic 400 13px var(--serif);color:var(--vp)}
+#hud .kv+.kv{margin-top:4px}
+#hud .bars{display:grid;grid-template-columns:auto 1fr auto;gap:5px 7px;align-items:center;font:500 11.5px var(--mono)}
+#hud .bar{height:5px;background:rgba(255,255,255,.1);border-radius:3px;position:relative}
+#hud .bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#7a4dff,#c9b8ff);border-radius:3px}
+#hud .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;border-radius:1px;opacity:0}
+#hud .shots{grid-column:1/-1;font:400 10.5px var(--site);color:rgba(255,255,255,.5);min-height:13px}
+#hud .note{margin:9px 0 0;font-size:10.5px;line-height:1.4;color:rgba(255,255,255,.46)}
+
+main{position:relative;z-index:2}
+.sec{min-height:100vh;min-height:100svh;display:flex;align-items:center;padding:0 7vw;pointer-events:none;scroll-snap-align:start}
+.sec.L{justify-content:flex-start}.sec.R{justify-content:flex-end}
+.tx{pointer-events:auto;width:min(560px,40vw);text-shadow:0 0 28px rgba(3,2,8,.95),0 0 8px rgba(3,2,8,.6)}
+.kicker{font-size:11px;letter-spacing:.3em;text-transform:uppercase;font-weight:500;color:rgba(255,255,255,.5)}
+h1{margin:16px 0 0;font:400 clamp(3rem,6.2vw,5.8rem)/1.02 var(--serif);letter-spacing:-.014em;color:#f5f5f5}
+h2{margin:14px 0 0;font:400 clamp(2rem,3.5vw,3.3rem)/1.08 var(--serif);letter-spacing:-.012em;color:#f5f5f5}
+.sum{margin:20px 0 0;font-weight:300;font-size:clamp(1.02rem,1.35vw,1.25rem);line-height:1.5;color:rgba(255,255,255,.9)}
+.hair{width:44px;height:1px;background:rgba(255,255,255,.34);margin:26px 0}
+.intro,.desc{margin:0;font-size:clamp(.95rem,1.1vw,1.04rem);line-height:1.75;color:rgba(255,255,255,.7)}
+.tech{margin:26px 0 0;font-size:11px;letter-spacing:.22em;text-transform:uppercase;font-weight:500;color:var(--vp)}
+.cue{margin-top:34px;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:rgba(255,255,255,.45);display:flex;align-items:center;gap:12px}
+.cue::before{content:"";width:34px;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.6),rgba(255,255,255,0))}
+.seq{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:26px}
+.chip{font:600 12px var(--site);padding:6px 12px;border:1px solid rgba(255,255,255,.2);border-radius:99px;color:rgba(255,255,255,.6);transition:all .3s}
+.chip.on{color:#fff;border-color:var(--vp);background:rgba(154,107,255,.32);box-shadow:0 0 18px rgba(154,107,255,.4)}
+.chip.done{color:rgba(255,255,255,.85);border-color:rgba(201,184,255,.4)}
+.seq .ar{color:rgba(255,255,255,.28);font-size:12px}
+.seq button{margin-left:8px;font:600 11px var(--site);letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.72);background:none;border:0;cursor:pointer;padding:6px 4px}
+.seq button:hover,.seq button:focus-visible{color:#fff;outline:none}
+.code{margin:14px 0 0;font:400 12.5px/1.7 var(--mono);color:rgba(201,184,255,.8)}
+.concl{margin:0;font:italic 400 clamp(1.25rem,1.9vw,1.7rem)/1.5 var(--serif);color:rgba(255,255,255,.92)}
+.links{display:flex;gap:22px;align-items:center;margin-top:28px}
+.watch{font-size:12px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:13px 22px;background:rgba(255,255,255,.05);transition:background .25s,border-color .25s}
+.watch:hover,.watch:focus-visible{background:rgba(255,255,255,.14);border-color:#fff;outline:none}
+.plate{margin:38px 0 0}
+.plate .fr{padding:9px;border:1px solid rgba(201,184,255,.2);border-radius:14px;background:rgba(255,255,255,.03);box-shadow:0 30px 80px rgba(60,20,160,.35)}
+.plate img{display:block;width:100%;height:auto;border-radius:7px}
+.plate figcaption{margin-top:10px;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.42)}
+.sec.fin{padding-top:12vh;padding-bottom:12vh}
+
+@media (max-width:819px){
+  .back{left:14px;top:14px}
+  main{z-index:5}
+  #hud{width:calc(100vw - 28px);padding:9px 11px}
+  #hud .read{grid-template-columns:auto 1fr;gap:10px;margin-top:8px}
+  #hud .prb,#hud .note{display:none}
+  #hud button{min-width:30px;height:28px;padding:0 8px}
+  #hud .gates{gap:5px}
+  .sec{padding:66svh 14px 6svh;align-items:flex-start;justify-content:center!important}
+  .sec.fin{padding-top:66svh}
+  .tx{width:100%;background:rgba(3,2,8,.84);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:20px 18px;border-radius:16px;position:relative;z-index:5;text-shadow:none}
+  h1{font-size:clamp(2.6rem,13vw,3.6rem)}
+}
+@media (prefers-reduced-motion:reduce){body{transition:none}}
+</style>
+<noscript><style>body{opacity:1}</style></noscript>
+</head>
+<body>
+<a class="back" href="../../../projects/#quantumviz"><span aria-hidden="true">&larr;</span> Back</a>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<div id="hud" aria-label="Qubit controls and readout">
+  <div class="gates" role="group" aria-label="Apply a gate to the qubit">
+    <button type="button" data-g="X">X</button><button type="button" data-g="Y">Y</button><button type="button" data-g="Z">Z</button><button type="button" data-g="H">H</button><button type="button" data-g="S">S</button><button type="button" data-g="T">T</button>
+    <span class="sep"></span>
+    <button type="button" id="reset" title="Prepare the qubit in |0&#x27E9;">|0&#x27E9;</button>
+    <button type="button" id="measure" title="Sample 1024 shots from the Born probabilities">Measure &times;1024</button>
+  </div>
+  <div class="read">
+    <div class="blk"><span class="lab" id="gname">no gate yet</span><div class="mrow"><span class="pre" id="gpre"></span><div class="m" id="gm"><span>1</span><span>0</span><span>0</span><span>1</span></div></div></div>
+    <div class="blk"><span class="lab">state</span>
+      <div class="kv"><i>&alpha;</i><b id="al"></b><i>&beta;</i><b id="be"></b></div>
+      <div class="kv"><i>&theta;</i><b id="th"></b><i>&phi;</i><b id="ph"></b></div></div>
+    <div class="blk prb"><span class="lab">Born rule</span>
+      <div class="bars"><span>0</span><div class="bar"><i id="b0"></i><b id="m0"></b></div><span id="p0"></span><span>1</span><div class="bar"><i id="b1"></i><b id="m1"></b></div><span id="p1"></span><div class="shots" id="shots"></div></div></div>
+  </div>
+  <p class="note" id="mode"></p>
+</div>
+
+<main>
+  <section class="sec L" id="s0" data-act="0">
+    <div class="tx">
+      <div class="kicker">01 &mdash; Project</div>
+      <h1>QuantumViz</h1>
+      <p class="sum">AI-powered quantum circuit generator using natural language and 3D visualization</p>
+      <div class="hair"></div>
+      <p class="intro">QuantumViz transforms ideas into quantum circuits using natural language. Built to address a critical gap in quantum computing tools, it simplifies circuit design through AI-powered generation, interactive 3D visualization, and a RAG-powered chatbot trained on quantum documentation and research papers.</p>
+      <div class="tech">OpenAI &middot; IBM Qiskit &middot; Groq &middot; LlamaIndex</div>
+      <div class="cue">Scroll, or drive the qubit</div>
+    </div>
+  </section>
+
+  <section class="sec R" id="s1" data-act="1">
+    <div class="tx">
+      <div class="kicker">01 / 05 &mdash; Feature</div>
+      <h2>Natural Language Interface</h2>
+      <div class="hair"></div>
+      <p class="desc">Generate circuit designs using text or speech input via OpenAI, making quantum computing accessible without extensive coding knowledge.</p>
+      <div class="seq"></div><pre class="code"></pre>
+    </div>
+  </section>
+
+  <section class="sec L" id="s2" data-act="2">
+    <div class="tx">
+      <div class="kicker">02 / 05 &mdash; Feature</div>
+      <h2>3D Qubit Visualization</h2>
+      <div class="hair"></div>
+      <p class="desc">Interactive Bloch sphere visualizations powered by IBM Qiskit, allowing users to explore qubit states before writing any code.</p>
+      <div class="seq"></div><pre class="code"></pre>
+    </div>
+  </section>
+
+  <section class="sec R" id="s3" data-act="3">
+    <div class="tx">
+      <div class="kicker">03 / 05 &mdash; Feature</div>
+      <h2>Code &amp; LaTeX Generation</h2>
+      <div class="hair"></div>
+      <p class="desc">Automatically generates executable Python/Qiskit code and exports circuit diagrams to LaTeX for research documentation.</p>
+      <div class="seq"></div><pre class="code"></pre>
+    </div>
+  </section>
+
+  <section class="sec L" id="s4" data-act="4">
+    <div class="tx">
+      <div class="kicker">04 / 05 &mdash; Feature</div>
+      <h2>RAG-Powered Chatbot</h2>
+      <div class="hair"></div>
+      <p class="desc">Custom conversational agent built with Groq and LlamaIndex, trained on 100s of research papers and Qiskit documentation.</p>
+      <div class="seq"></div><pre class="code"></pre>
+    </div>
+  </section>
+
+  <section class="sec R" id="s5" data-act="5">
+    <div class="tx">
+      <div class="kicker">05 / 05 &mdash; Feature</div>
+      <h2>Research Paper Parsing</h2>
+      <div class="hair"></div>
+      <p class="desc">Automatically extracts quantum circuit images from arXiv using Selenium and Scrapy, converting them directly to Qiskit code.</p>
+      <div class="seq"></div><pre class="code"></pre>
+    </div>
+  </section>
+
+  <section class="sec L fin" id="s6" data-act="6">
+    <div class="tx">
+      <p class="concl">Endorsed by quantum researchers at UCLA, Google Quantum AI, and AWS, QuantumViz aims to reduce barriers to entry in quantum computing and accelerate research by saving time on circuit design and documentation.</p>
+      <div class="tech">OpenAI &middot; IBM Qiskit &middot; Groq &middot; LlamaIndex</div>
+      <div class="links"><a class="watch" href="https://www.youtube.com/watch?v=OuZSJU72B7s" target="_blank" rel="noopener">Watch the demo &#8599;</a></div>
+      <figure class="plate"><div class="fr"><img src="../../../img/quantumviz.webp" alt="QuantumViz: the product's title screen, with a box to describe a circuit and a Generate button" loading="lazy"></div><figcaption>QuantumViz &mdash; the product&rsquo;s title screen</figcaption></figure>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+'use strict';
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (s) => document.querySelector(s);
+const PI = Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+/* ───────── the qubit: a statevector, evolved by exact unitaries ───────── */
+let psi = [1, 0, 0, 0];                                   // α = ar + i·ai, β = br + i·bi
+const IDLE = (() => { const v = [0.5, 0.12, 0.86], m = Math.hypot(...v); return v.map((c) => c / m); })();   // the drive axis n̂ of the idle precession
+const OMEGA = 0.5;                                        // rad/s
+function rot(n, d) {                                      // ψ ← exp(-i d n·σ/2) ψ
+  const c = Math.cos(d / 2), s = Math.sin(d / 2), [ar, ai, br, bi] = psi, nx = n[0], ny = n[1], nz = n[2];
+  const p0r = nz * ar + nx * br + ny * bi, p0i = nz * ai + nx * bi - ny * br;      // (n·σ ψ)₀ = nz α + (nx − i ny) β
+  const p1r = nx * ar - ny * ai - nz * br, p1i = nx * ai + ny * ar - nz * bi;      // (n·σ ψ)₁ = (nx + i ny) α − nz β
+  const r = [c * ar + s * p0i, c * ai - s * p0r, c * br + s * p1i, c * bi - s * p1r];   // −i·(p) = (p_i, −p_r)
+  const k = 1 / Math.hypot(r[0], r[1], r[2], r[3]); psi = [r[0] * k, r[1] * k, r[2] * k, r[3] * k];
+}
+const bloch = () => { const [ar, ai, br, bi] = psi; return [2 * (ar * br + ai * bi), 2 * (ar * bi - ai * br), ar * ar + ai * ai - br * br - bi * bi]; };
+
+/* ───────── gates: matrix as shown, and the rotation it is ───────── */
+const SQ2 = Math.SQRT1_2;
+const GATES = {
+  X: { n: [1, 0, 0], a: PI, m: ['0', '1', '1', '0'], pre: '', code: 'qc.x(0)' },
+  Y: { n: [0, 1, 0], a: PI, m: ['0', '&minus;i', 'i', '0'], pre: '', code: 'qc.y(0)' },
+  Z: { n: [0, 0, 1], a: PI, m: ['1', '0', '0', '&minus;1'], pre: '', code: 'qc.z(0)' },
+  H: { n: [SQ2, 0, SQ2], a: PI, m: ['1', '1', '1', '&minus;1'], pre: '1/&radic;2', code: 'qc.h(0)' },
+  S: { n: [0, 0, 1], a: PI / 2, m: ['1', '0', '0', 'i'], pre: '', code: 'qc.s(0)' },
+  T: { n: [0, 0, 1], a: PI / 4, m: ['1', '0', '0', 'e<sup>i&pi;/4</sup>'], pre: '', code: 'qc.t(0)' },
+};
+const f3 = (v) => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3).replace('-', '&minus;');
+const RY = (deg) => { const t = deg * PI / 180, c = Math.cos(t / 2), s = Math.sin(t / 2); return { name: 'RY(' + deg + '°)', rep: 1, g: { n: [0, 1, 0], a: t, m: [f3(c), f3(-s), f3(s), f3(c)], pre: '', code: 'qc.ry(' + t.toFixed(3) + ', 0)' } }; };
+const RZ = (deg) => { const t = deg * PI / 180; return { name: 'RZ(' + deg + '°)', rep: 1, g: { n: [0, 0, 1], a: t, m: ['e<sup>&minus;i' + deg / 2 + '°</sup>', '0', '0', 'e<sup>i' + deg / 2 + '°</sup>'], pre: '', code: 'qc.rz(' + t.toFixed(3) + ', 0)' } }; };
+const G = (name, rep = 1) => ({ name, rep, g: GATES[name] });
+// the gate sequence each feature plays, from |0⟩ (chosen for its geometry; not the product's output)
+const CH = [null,
+  [G('H'), G('S')],                                       // |0⟩ → |+⟩ → |+i⟩
+  [RY(120), RZ(90), RZ(90), RZ(90)],                      // down to latitude 30°, then once round
+  [G('H'), G('T'), G('H'), G('T'), G('H')],
+  [G('X'), G('H'), G('Z'), G('H')],                       // |0⟩ → |1⟩ → |−⟩ → |+⟩ → |0⟩ (HZH = X)
+  [G('H'), G('T', 8)]];                                   // eight T gates: T⁸ = identity, one full turn of the equator
+
+/* ───────── the queue of things the qubit is doing ───────── */
+let queue = [], cur = null, runId = 0, lastMeasure = null, lastGate = null;
+function startStep(s) {
+  const c = { s, t: 0, pe: 0, hold: s.hold == null ? 0.25 : s.hold, n: null, ang: 0, dur: s.dur == null ? 0.85 : s.dur };
+  if (s.reset) {                                         // the shortest rotation back to the pole
+    const v = bloch(), h = Math.hypot(v[0], v[1]);
+    if (h < 1e-6) { if (v[2] < 0) { c.n = [1, 0, 0]; c.ang = PI; } else { c.n = [1, 0, 0]; c.ang = 0; } } else { c.n = [v[1] / h, -v[0] / h, 0]; c.ang = Math.acos(clamp(v[2], -1, 1)); }
+    c.dur = 0.9;
+  } else { c.n = s.g.n; c.ang = s.g.a; }
+  lastMeasure = null; setGate(s); if (s.chip != null) chipState(s.chapter, s.chip, 'on');
+  return c;
+}
+function stepAnimate(dt) {
+  if (!cur && queue.length) cur = startStep(queue.shift());
+  if (cur) {
+    if (!cur.done) {
+      cur.t += dt; const u = RM || cur.dur <= 0 ? 1 : Math.min(1, cur.t / cur.dur), e = u * u * (3 - 2 * u);
+      if (cur.ang !== 0) rot(cur.n, cur.ang * (e - cur.pe)); cur.pe = e;
+      if (u >= 1) { cur.done = true; if (cur.s.chip != null) chipState(cur.s.chapter, cur.s.chip, 'done'); }
+    } else { cur.hold -= dt; if (cur.hold <= 0 || RM) cur = null; }
+  } else if (!RM) rot(IDLE, OMEGA * dt);                  // idle: a slow steady precession about n̂
+}
+function playChapter(k) {
+  queue = []; cur = null; runId++;
+  document.querySelectorAll('.chip').forEach((c) => c.classList.remove('on', 'done'));
+  if (k === 0 || k === 6 || !CH[k]) { queue.push({ reset: true, hold: 0.1 }); return; }
+  queue.push({ reset: true, hold: 0.45 });
+  CH[k].forEach((e, i) => { for (let r = 0; r < e.rep; r++) queue.push({ name: e.rep > 1 ? e.name : e.name, g: e.g, chip: i, chapter: k, dur: e.rep > 1 ? 0.4 : 0.85, hold: e.rep > 1 ? 0.04 : 0.25 }); });
+}
+function chipState(k, i, st) {
+  const el = document.querySelector('#s' + k + ' .chip[data-i="' + i + '"]'); if (!el) return;
+  if (st === 'on') { el.parentElement.querySelectorAll('.chip.on').forEach((c) => c.classList.remove('on')); el.classList.remove('done'); el.classList.add('on'); }
+  else { el.classList.remove('on'); el.classList.add('done'); }
+}
+// the chips and the Qiskit lines of each chapter
+CH.forEach((seq, k) => { if (!seq) return; const sec = $('#s' + k), box = sec.querySelector('.seq'), code = sec.querySelector('.code');
+  seq.forEach((e, i) => { if (i) { const a = document.createElement('span'); a.className = 'ar'; a.textContent = '→'; box.append(a); }
+    const c = document.createElement('span'); c.className = 'chip'; c.dataset.i = i; c.textContent = e.name + (e.rep > 1 ? ' ×' + e.rep : ''); box.append(c); });
+  const rb = document.createElement('button'); rb.type = 'button'; rb.textContent = '↻ Replay'; rb.addEventListener('click', () => playChapter(k)); box.append(rb);
+  code.textContent = seq.map((e) => e.rep > 1 ? 'for _ in range(' + e.rep + '): ' + e.g.code : e.g.code).join('\n'); });
+
+/* ───────── the readout ───────── */
+const el = { gname: $('#gname'), gpre: $('#gpre'), gm: $('#gm'), al: $('#al'), be: $('#be'), th: $('#th'), ph: $('#ph'), b0: $('#b0'), b1: $('#b1'), p0: $('#p0'), p1: $('#p1'), m0: $('#m0'), m1: $('#m1'), shots: $('#shots'), mode: $('#mode') };
+const memo = {}; const put = (k, v, html) => { if (memo[k] !== v) { memo[k] = v; if (html) el[k].innerHTML = v; else el[k].textContent = v; } };
+function setGate(s) {
+  if (s.reset) { put('gname', 'prepare |0⟩'); put('gpre', ''); put('gm', '<span>·</span><span>·</span><span>·</span><span>·</span>', true); return; }
+  lastGate = s; put('gname', s.name); put('gpre', s.g.pre, true); put('gm', s.g.m.map((x) => '<span>' + x + '</span>').join(''), true);
+  document.querySelectorAll('#hud .gates [data-g]').forEach((b) => b.classList.toggle('on', b.dataset.g === s.name));
+}
+const cx = (re, im) => { const r = Math.abs(re) < 5e-4 ? 0 : re, i = Math.abs(im) < 5e-4 ? 0 : im; return r.toFixed(3) + (i < 0 ? ' − ' : ' + ') + Math.abs(i).toFixed(3) + 'i'; };
+function readout() {
+  const [ar, ai, br, bi] = psi, m = Math.hypot(ar, ai), v = bloch();
+  let be;
+  if (m > 1e-6) { const pr = ar / m, pi = -ai / m; be = [br * pr - bi * pi, br * pi + bi * pr]; } else be = [Math.hypot(br, bi), 0];
+  put('al', cx(m, 0)); put('be', cx(be[0], be[1]));
+  const th = 2 * Math.acos(clamp(m, 0, 1)), sinT = Math.sin(th);
+  put('th', (th * 180 / PI).toFixed(1) + '°');
+  let ph = Math.atan2(v[1], v[0]) * 180 / PI; if (ph < 0) ph += 360; put('ph', sinT < 0.02 ? '—' : ph.toFixed(1) + '°');
+  const p0 = m * m, p1 = 1 - p0; put('p0', p0.toFixed(3)); put('p1', p1.toFixed(3));
+  el.b0.style.width = (p0 * 100).toFixed(1) + '%'; el.b1.style.width = (p1 * 100).toFixed(1) + '%';
+  if (lastMeasure) { const f0 = lastMeasure.n0 / lastMeasure.N; el.m0.style.opacity = el.m1.style.opacity = 1; el.m0.style.left = (f0 * 100).toFixed(1) + '%'; el.m1.style.left = ((1 - f0) * 100).toFixed(1) + '%';
+    put('shots', 'measured ' + lastMeasure.n0 + ' × |0⟩, ' + (lastMeasure.N - lastMeasure.n0) + ' × |1⟩ of ' + lastMeasure.N + ' shots'); }
+  else { el.m0.style.opacity = el.m1.style.opacity = 0; put('shots', ''); }
+  put('mode', cur ? 'Applying ' + (cur.s.reset ? 'a rotation back to |0⟩' : cur.s.name) + '. One qubit, real maths, in your browser: an illustration, not QuantumViz’s own output.'
+                  : 'Idle: precessing slowly about a tilted axis n̂, as under a steady Rabi drive. Drag the sphere to turn it; press a gate to act on the qubit.');
+}
+document.querySelectorAll('#hud .gates [data-g]').forEach((b) => b.addEventListener('click', () => { const g = GATES[b.dataset.g]; queue.push({ name: b.dataset.g, g, dur: 0.7, hold: 0.08 }); }));
+$('#reset').addEventListener('click', () => { queue = [{ reset: true, hold: 0.1 }]; cur = null; });
+$('#measure').addEventListener('click', () => { const p0 = psi[0] * psi[0] + psi[1] * psi[1], N = 1024; let n0 = 0; for (let i = 0; i < N; i++) if (Math.random() < p0) n0++; lastMeasure = { n0, N }; });
+
+/* ───────── the picture ───────── */
+const cv = $('#gl'), ctx = cv.getContext('2d'), hud = $('#hud');
+let W = 0, H = 0, DPR = 1, stars = null;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  stars = document.createElement('canvas'); stars.width = cv.width; stars.height = cv.height; const sc = stars.getContext('2d'); sc.scale(DPR, DPR);
+  let s = 12345; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < Math.round(W * H / 5200); i++) { const a = 0.15 + 0.5 * Math.pow(rnd(), 2), r = 0.4 + 0.9 * rnd(); sc.fillStyle = 'rgba(' + (200 + 55 * rnd() | 0) + ',' + (200 + 40 * rnd() | 0) + ',255,' + a.toFixed(2) + ')'; sc.beginPath(); sc.arc(rnd() * W, rnd() * H, r, 0, 6.2832); sc.fill(); }
+}
+addEventListener('resize', resize); resize();
+
+let yaw = -0.6, pitch = 0.38, vyaw = 0, dragging = false, lx = 0, ly = 0;
+cv.addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; vyaw = 0; cv.classList.add('drag'); try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
+cv.addEventListener('pointermove', (e) => { if (!dragging) return; const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY; yaw += dx * 0.008; pitch = clamp(pitch + dy * 0.006, -0.35, 1.3); vyaw = dx * 0.008 * 60; });
+const endDrag = () => { dragging = false; cv.classList.remove('drag'); };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+let R = 200, cxE = 0, cyE = 0, side = 'R', act = 0, tnow = 0;
+const secs = [...document.querySelectorAll('.sec')];
+function findAct() { let a = 0; secs.forEach((s, i) => { if (s.getBoundingClientRect().top < H * 0.55) a = i; }); return a; }
+function proj(x, y, z) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), x1 = c * x - s * y, y1 = s * x + c * y, cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return [cxE + x1 * R, cyE - (z * cp + y1 * sp) * R, -y1 * cp + z * sp];
+}
+// the wire frame, in unit-sphere coordinates
+const ring = (f, n) => { const a = []; for (let i = 0; i <= n; i++) a.push(f(i / n * 2 * PI)); return a; };
+const WIRE = [], GREAT = [];
+for (const lat of [-60, -30, 30, 60]) { const z = Math.sin(lat * PI / 180), r = Math.cos(lat * PI / 180); WIRE.push(ring((t) => [r * Math.cos(t), r * Math.sin(t), z], 72)); }
+for (let k = 0; k < 6; k++) { const p = k * PI / 6; WIRE.push(ring((t) => [Math.sin(t) * Math.cos(p), Math.sin(t) * Math.sin(p), Math.cos(t)], 64).slice(0, 33)); }   // half meridians: pole to pole
+for (let k = 0; k < 6; k++) { const p = k * PI / 6 + PI; WIRE.push(ring((t) => [Math.sin(t) * Math.cos(p), Math.sin(t) * Math.sin(p), Math.cos(t)], 64).slice(0, 33)); }
+GREAT.push({ pts: ring((t) => [Math.cos(t), Math.sin(t), 0], 120), a: 0.5, col: '214,200,255' });          // the equator
+GREAT.push({ pts: ring((t) => [Math.cos(t), 0, Math.sin(t)], 120), a: 0.3, col: '170,135,255' });          // x–z
+GREAT.push({ pts: ring((t) => [0, Math.cos(t), Math.sin(t)], 120), a: 0.3, col: '170,135,255' });          // y–z
+const LAB = [[0, 0, 1, '|0⟩', 0, -12], [0, 0, -1, '|1⟩', 0, 16], [1, 0, 0, '|+⟩', 0, 0], [-1, 0, 0, '|−⟩', 0, 0], [0, 1, 0, '|+i⟩', 0, 0], [0, -1, 0, '|−i⟩', 0, 0]];
+const TR = [], TL = 6;
+
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  ctx.globalAlpha = 1; ctx.drawImage(stars, 0, 0, W, H);
+  // soft glow behind the sphere, and the body of the sphere
+  ctx.globalCompositeOperation = 'lighter';
+  let g = ctx.createRadialGradient(cxE, cyE, R * 0.7, cxE, cyE, R * 2.1); g.addColorStop(0, 'rgba(105,62,230,.2)'); g.addColorStop(1, 'rgba(105,62,230,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cxE, cyE, R * 2.1, 0, 6.2832); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  g = ctx.createRadialGradient(cxE - R * 0.3, cyE - R * 0.38, R * 0.05, cxE, cyE, R); g.addColorStop(0, 'rgba(160,125,255,.2)'); g.addColorStop(0.65, 'rgba(70,40,150,.08)'); g.addColorStop(1, 'rgba(30,15,80,.02)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cxE, cyE, R, 0, 6.2832); ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(201,184,255,.3)'; ctx.stroke();
+
+  // the wire frame: segments grouped by how far toward the viewer they are
+  const BA = [0.06, 0.11, 0.19, 0.3], bk = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+  const bi = (d) => d < -0.5 ? 0 : d < 0 ? 1 : d < 0.5 ? 2 : 3;
+  ctx.lineWidth = 1;
+  for (const pl of WIRE) { let p = proj(pl[0][0], pl[0][1], pl[0][2]); for (let i = 1; i < pl.length; i++) { const q = proj(pl[i][0], pl[i][1], pl[i][2]), b = bk[bi((p[2] + q[2]) / 2)]; b.moveTo(p[0], p[1]); b.lineTo(q[0], q[1]); p = q; } }
+  bk.forEach((b, i) => { ctx.strokeStyle = 'rgba(190,165,255,' + BA[i] + ')'; ctx.stroke(b); });
+  for (const gc of GREAT) { const b4 = [new Path2D(), new Path2D(), new Path2D(), new Path2D()]; let p = proj(gc.pts[0][0], gc.pts[0][1], gc.pts[0][2]);
+    for (let i = 1; i < gc.pts.length; i++) { const q = proj(gc.pts[i][0], gc.pts[i][1], gc.pts[i][2]), b = b4[bi((p[2] + q[2]) / 2)]; b.moveTo(p[0], p[1]); b.lineTo(q[0], q[1]); p = q; }
+    b4.forEach((b, i) => { ctx.strokeStyle = 'rgba(' + gc.col + ',' + (gc.a * [0.28, 0.5, 0.78, 1][i]).toFixed(3) + ')'; ctx.lineWidth = 1.2; ctx.stroke(b); }); }
+
+  // axes, the drive axis n̂, and the kets at the ends
+  const O = proj(0, 0, 0);
+  for (const a of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) for (const sg of [-1, 1]) { const e = proj(a[0] * sg * 1.2, a[1] * sg * 1.2, a[2] * sg * 1.2), al = 0.12 + 0.22 * (e[2] + 1.2) / 2.4;
+    ctx.strokeStyle = 'rgba(214,200,255,' + al.toFixed(3) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(O[0], O[1]); ctx.lineTo(e[0], e[1]); ctx.stroke(); }
+  ctx.setLineDash([2, 5]); for (const sg of [-1, 1]) { const e = proj(IDLE[0] * sg * 1.12, IDLE[1] * sg * 1.12, IDLE[2] * sg * 1.12); ctx.strokeStyle = 'rgba(255,214,160,.28)'; ctx.beginPath(); ctx.moveTo(O[0], O[1]); ctx.lineTo(e[0], e[1]); ctx.stroke(); } ctx.setLineDash([]);
+  { const e = proj(IDLE[0] * 1.2, IDLE[1] * 1.2, IDLE[2] * 1.2); ctx.font = 'italic 400 13px "Playfair Display",serif'; ctx.fillStyle = 'rgba(255,214,160,.5)'; ctx.textAlign = 'center'; ctx.fillText('n̂', e[0] + 8, e[1] - 6); }
+  ctx.font = '500 14px Inter,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const l of LAB) { const p = proj(l[0] * 1.34, l[1] * 1.34, l[2] * 1.34), al = 0.35 + 0.65 * (p[2] + 1.34) / 2.68; ctx.fillStyle = 'rgba(222,210,255,' + al.toFixed(3) + ')'; ctx.fillText(l[3], p[0] + l[4], p[1] + l[5]); }
+  ctx.textBaseline = 'alphabetic';
+
+  // the trail the tip has left on the surface
+  const v = bloch(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  if (!RM) for (let i = 1; i < TR.length; i++) { const a = TR[i - 1], b = TR[i], age = (tnow - b[3]) / TL; if (age >= 1) continue;
+    const p = proj(a[0], a[1], a[2]), q = proj(b[0], b[1], b[2]), f = 0.3 + 0.7 * ((p[2] + q[2]) / 2 + 1) / 2, al = Math.pow(1 - age, 1.6) * f;
+    ctx.strokeStyle = 'rgba(190,160,255,' + (al * 0.95).toFixed(3) + ')'; ctx.lineWidth = 0.7 + 2.6 * (1 - age); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+  ctx.globalCompositeOperation = 'source-over';
+
+  // θ and φ: the drop to the equator, and the two arcs
+  const T = proj(v[0], v[1], v[2]), foot = proj(v[0], v[1], 0), hxy = Math.hypot(v[0], v[1]);
+  ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(201,184,255,.4)';
+  ctx.beginPath(); ctx.moveTo(T[0], T[1]); ctx.lineTo(foot[0], foot[1]); ctx.moveTo(O[0], O[1]); ctx.lineTo(foot[0], foot[1]); ctx.stroke(); ctx.setLineDash([]);
+  if (hxy > 0.03) { const ph = Math.atan2(v[1], v[0]), arc = (pts) => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); };
+    const pa = [], ta = [], th = Math.atan2(hxy, v[2]);
+    for (let i = 0; i <= 24; i++) { const t = ph * i / 24; pa.push(proj(0.42 * Math.cos(t), 0.42 * Math.sin(t), 0)); const u = th * i / 24; ta.push(proj(0.5 * Math.sin(u) * Math.cos(ph), 0.5 * Math.sin(u) * Math.sin(ph), 0.5 * Math.cos(u))); }
+    ctx.strokeStyle = 'rgba(255,220,170,.75)'; ctx.lineWidth = 1.4; arc(pa); ctx.strokeStyle = 'rgba(201,184,255,.9)'; arc(ta);
+    const lp = ta[12], lq = pa[12]; ctx.font = 'italic 400 15px "Playfair Display",serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(214,200,255,.95)'; ctx.fillText('θ', lp[0] + 9, lp[1] - 5); ctx.fillStyle = 'rgba(255,224,185,.9)'; ctx.fillText('φ', lq[0] - 3, lq[1] + 15); }
+  ctx.fillStyle = 'rgba(255,220,170,.6)'; ctx.beginPath(); ctx.arc(foot[0], foot[1], 2.3, 0, 6.2832); ctx.fill();
+
+  // the state vector and its glowing tip (dimmer when it is behind the sphere)
+  const df = 0.42 + 0.58 * (T[2] + 1) / 2, sh = ctx.createLinearGradient(O[0], O[1], T[0], T[1]); sh.addColorStop(0, 'rgba(201,184,255,' + (0.1 * df).toFixed(3) + ')'); sh.addColorStop(1, 'rgba(244,238,255,' + (0.95 * df).toFixed(3) + ')');
+  ctx.strokeStyle = sh; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(O[0], O[1]); ctx.lineTo(T[0], T[1]); ctx.stroke();
+  const ang = Math.atan2(T[1] - O[1], T[0] - O[0]); ctx.fillStyle = 'rgba(244,238,255,' + (0.95 * df).toFixed(3) + ')'; ctx.beginPath(); ctx.moveTo(T[0] + 3 * Math.cos(ang), T[1] + 3 * Math.sin(ang)); ctx.lineTo(T[0] - 8 * Math.cos(ang) + 4 * Math.sin(ang), T[1] - 8 * Math.sin(ang) - 4 * Math.cos(ang)); ctx.lineTo(T[0] - 8 * Math.cos(ang) - 4 * Math.sin(ang), T[1] - 8 * Math.sin(ang) + 4 * Math.cos(ang)); ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  g = ctx.createRadialGradient(T[0], T[1], 0, T[0], T[1], 30); g.addColorStop(0, 'rgba(190,150,255,' + (0.75 * df).toFixed(3) + ')'); g.addColorStop(1, 'rgba(190,150,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(T[0], T[1], 30, 0, 6.2832); ctx.fill();
+  g = ctx.createRadialGradient(T[0], T[1], 0, T[0], T[1], 8); g.addColorStop(0, 'rgba(255,255,255,' + df.toFixed(3) + ')'); g.addColorStop(1, 'rgba(210,190,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(T[0], T[1], 8, 0, 6.2832); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  return v;
+}
+
+let last = performance.now(), roAcc = 0, trAcc = 0, firstFrame = true;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now; tnow += dt;
+  const a = findAct(); if (a !== act) { act = a; playChapter(act); } side = secs[act].classList.contains('L') ? 'R' : 'L';
+  stepAnimate(dt);
+  if (!RM) yaw += (dragging ? 0 : 0.11 + vyaw) * dt; if (!dragging) vyaw *= Math.exp(-2.6 * dt);
+  const mobile = W < 820;
+  R = mobile ? Math.min(H * 0.17, W * 0.3) : Math.min(H * 0.245, W * 0.2);
+  const tcx = mobile ? W / 2 : (side === 'R' ? W * 0.68 : W * 0.32), tcy = mobile ? H * 0.225 : H * 0.4;
+  if (firstFrame || RM) { cxE = tcx; cyE = tcy; } else { const k = 1 - Math.exp(-dt * 3.2); cxE += (tcx - cxE) * k; cyE += (tcy - cyE) * k; }
+  trAcc += dt; if (trAcc >= 1 / 60) { trAcc = 0; const v = bloch(); TR.push([v[0], v[1], v[2], tnow]); } while (TR.length && tnow - TR[0][3] > TL) TR.shift();
+  draw();
+  const hw = hud.offsetWidth, hh = hud.offsetHeight, hx = mobile ? 14 : cxE - hw / 2, hy = cyE + R * (mobile ? 1.28 : 1.3) + (mobile ? 6 : 30);
+  hud.style.transform = 'translate3d(' + hx.toFixed(1) + 'px,' + Math.min(hy, H - hh - 12).toFixed(1) + 'px,0)';
+  roAcc += dt; if (roAcc > 0.06 || firstFrame) { roAcc = 0; readout(); }
+  if (firstFrame) { firstFrame = false; document.body.classList.add('in'); }
+}
+requestAnimationFrame((t) => { last = t; frame(t); });
+if (!RM) setTimeout(() => { if (act === 0 && !queue.length && !cur) queue.push({ name: 'H', g: GATES.H, dur: 0.9, hold: 0.2 }); }, 1500);   // on arrival the qubit is put in superposition, once
+})();
+</script>
+</body>
+</html>

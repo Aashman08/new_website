@@ -71,11 +71,12 @@ html.nogl #pos{display:none}
 .stop p{margin:clamp(14px,3vh,30px) 0 0;font-size:clamp(1.02rem,min(1.5vw,3.5vh),1.5rem);line-height:1.55;font-weight:400;color:rgba(255,255,255,.72);max-width:30em}
 .stop .go{display:inline-flex;align-items:center;gap:12px;margin-top:clamp(18px,3.8vh,40px);font-size:clamp(11px,min(.92vw,2.2vh),14px);letter-spacing:.2em;text-transform:uppercase;font-weight:500;color:#fff;border:1px solid rgba(255,255,255,.34);border-radius:99px;padding:1.15em 1.9em;background:rgba(255,255,255,.04);text-shadow:none;transition:background .3s,border-color .3s,gap .3s}
 .stop .go:hover,.stop .go:focus-visible{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.7);gap:17px;outline:none}
+.stop.r{left:auto;right:8vw}   /* the words alternate sides: left at the first stop, right at the second, and so on (see STOPS.m) */
 
 @media (max-width:760px){
   .back{left:16px;top:16px}
   #sound{right:16px;top:16px;padding:8px 12px;font-size:10px}
-  .stop{left:22px;right:22px;width:auto;top:auto;bottom:8vh;transform:none}
+  .stop,.stop.r{left:22px;right:22px;width:auto;top:auto;bottom:8vh;transform:none}
   .stop .n{margin-bottom:14px} .stop h2::after{margin-top:16px} .stop p{margin-top:14px} .stop .go{margin-top:20px}
 }
 /* without WebGL 2 the projects are simply a list */
@@ -123,7 +124,7 @@ const leaveTo = (url) => { if (matchMedia('(prefers-reduced-motion: reduce)').ma
 addEventListener('pageshow', (e) => { if (e.persisted) root.classList.remove('leave'); });
 addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a.back, a.go'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); leaveTo(a.href); });
 const stopEls = PROJECTS.map(([id, title, sum], i) => {
-  const el = document.createElement('section'); el.className = 'stop'; el.setAttribute('aria-hidden', 'true');
+  const el = document.createElement('section'); el.className = i % 2 ? 'stop r' : 'stop'; el.setAttribute('aria-hidden', 'true');   // (words on the right at the 2nd, 4th and 6th: the star's side follows, see STOPS.m)
   const n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1).padStart(2, '0');
   const h = document.createElement('h2'); h.textContent = title;
   const p = document.createElement('p'); p.textContent = sum;
@@ -279,6 +280,10 @@ function boot() {
   // a lamp's glow colours: its own palette, or (the sixth star, and the light on the way in) natural colour from how much of the glow is oxygen's
   const palOf = (l) => { if (l.pal) return l.pal; const o3 = l.o3 || 0, ox = clamp(o3 - 1, 0, 1), h = 1 - 0.88 * ox, g = [0.08 * ox * 0.55, 0.78 * ox * 0.55, 0.50 * ox * 0.55], t = Math.min(o3, 1) * 0.9;
     return { o: [1.0 * h + g[0], 0.115 * h + g[1], 0.21 * h + g[2]], r: [1.0 * h + g[0], 0.07 * h + g[1], 0.035 * h + g[2]], i: [0.10 * t, 0.80 * t, 0.62 * t] }; };   // hydrogen's rose · deeper red at the front ([N II], [S II]) · oxygen's teal in the inner zone of a very hot star · above 1, oxygen's green through the whole of the glowing gas
+  // The words alternate sides: the first stop has them on the left and the star on the right, the second the other way about, and so on (the page's
+  // stopEls give the words the same side: i % 2). m is 1 for words on the left, -1 for words on the right; a stop with words on the right is its
+  // left-hand twin turned about the vertical: the star on the left, the camera's yaw and the disc's tilt reversed, the dark cloud on the right.
+  STOPS.forEach((s, k) => { s.m = k % 2 ? -1 : 1; s.sx *= s.m; s.yaw *= s.m; });
   const REF = STOPS.map((s) => pose(s.P, s.dist, s.yaw, s.pitch, s.sx, s.sy, 16 / 9));       // the stops as composed for a 16:9 screen: the cloud is built round these
   const at = (k, nx, ny, depth) => { const p = REF[k]; return p.C.clone().addScaledVector(p.f, depth).addScaledVector(p.r, nx * TAN_REF * depth * ASP_REF).addScaledVector(p.u, ny * TAN_REF * depth); };
 
@@ -315,7 +320,7 @@ function boot() {
     { R: 0.100, w: 0.25, per: 3.2, inc: 57, pa: -8, I: 4.8, ld: 0.32, beta: 0.25, surf: [0.45, 0.16, 0.0], rin: 2.30, rout: 10.0, h0: 0.050, db: 1.30, c1: [1.00, 0.86, 0.66], c2: [1.00, 0.34, 0.10], dust: 0.0, g: 0.30, pw: 1.7, arm: 3.4 },    // fire: the biggest
     { R: 0.075, w: 0.25, per: 2.2, inc: 61, pa: 21, I: 5.0, ld: 0.30, beta: 0.25, surf: [0.45, 0.16, 0.0], rin: 2.40, rout: 13.0, h0: 0.045, db: 1.25, c1: [0.84, 1.00, 0.96], c2: [0.26, 0.92, 0.74], dust: 0.0, g: 0.25, pw: 1.6, arm: 3.0 },    // teal: the one the others are modelled on
   ];
-  SYS.forEach((y, k) => { const F = REF[k], i = y.inc * Math.PI / 180, a = y.pa * Math.PI / 180;
+  SYS.forEach((y, k) => { const F = REF[k], i = y.inc * Math.PI / 180, a = y.pa * STOPS[k].m * Math.PI / 180;
     const los = STOPS[k].P.clone().sub(F.C).normalize(), up = F.u.clone().addScaledVector(los, -F.u.dot(los)).normalize(), rt = new THREE.Vector3().crossVectors(los, up);   // the line of sight from the resting camera to the star (not the way the camera faces: the star is off to one side), and screen-up and screen-right across it
     y.axis = los.clone().multiplyScalar(-Math.cos(i)).addScaledVector(up, Math.sin(i) * Math.cos(a)).addScaledVector(rt, Math.sin(i) * Math.sin(a)).normalize();
     y.e1 = new THREE.Vector3().crossVectors(y.axis, los).normalize(); y.e3 = new THREE.Vector3().crossVectors(y.e1, y.axis);
@@ -325,15 +330,15 @@ function boot() {
   /* Things placed in the cloud by hand, on top of the turbulence: each is a tapered capsule (A, radius at A) → (B, radius at B) inside which the
      log-density is raised (a dense body) or lowered (a gap). Up to six per stop. They are still turbulent gas, lit, shadowed and eaten into by the star
      like the rest. Every stop has a gap along the line of sight (one looks into a nebula through a break in the cloud) and a dense, dark body on
-     the left of the frame, which is where the words go. */
+     the side of the frame where the words go (the left at the odd stops, the right at the even: see STOPS.m). */
   const NPS = 6, prims = [];
   const prim = (k, A, rA, B, rB, amp) => { (prims[k] = prims[k] || []).push({ A, rA, B, rB, amp }); };
   const sightAndDark = (k) => { const s = STOPS[k], p = REF[k];
     prim(k, p.C.clone().lerp(s.P, 0.3), 0.45, s.P.clone(), 0.6, -1.8);                                    // the gap the star is seen through
-    prim(k, at(k, -0.52, -0.80, 2.1), 1.15, at(k, -0.40, 0.75, 2.5), 1.25, 4.2); };            // the dark cloud on the left
+    prim(k, at(k, -0.52 * s.m, -0.80, 2.1), 1.15, at(k, -0.40 * s.m, 0.75, 2.5), 1.25, 4.2); };            // the dark cloud on the words' side
   // Every stop is laid out as the sixth was: nothing but the gap and the dark cloud, the star left to blow its own cavity open in the turbulence
   // (the walls, shells and pillars that used to be built by hand at the other five closed the view in and made it flat).
-  for (let k = 0; k < 6; k++) { sightAndDark(k); prims[k][1] = { A: at(k, -0.56, -0.85, 2.0), rA: 1.1, B: at(k, -0.40, 0.8, 2.4), rB: 1.2, amp: 4.4 }; }
+  for (let k = 0; k < 6; k++) { sightAndDark(k); prims[k][1] = { A: at(k, -0.56 * STOPS[k].m, -0.85, 2.0), rA: 1.1, B: at(k, -0.40 * STOPS[k].m, 0.8, 2.4), rB: 1.2, amp: 4.4 }; }
   const uPA = [], uPB = [], uPC = [];
   for (let k = 0; k < 6; k++) for (let j = 0; j < NPS; j++) { const p = (prims[k] || [])[j]; if (p) { uPA.push(new THREE.Vector4(p.A.x, p.A.y, p.A.z, p.rA)); uPB.push(new THREE.Vector4(p.B.x, p.B.y, p.B.z, p.rB)); uPC.push(p.amp); } else { uPA.push(new THREE.Vector4()); uPB.push(new THREE.Vector4()); uPC.push(0); } }
 
@@ -345,7 +350,7 @@ function boot() {
   const QW = 256, qMap = new THREE.DataTexture(new Uint8Array(QW * QW * 4), QW, QW, THREE.RGBAFormat, THREE.UnsignedByteType); qMap.minFilter = qMap.magFilter = THREE.LinearFilter; qMap.wrapS = qMap.wrapT = THREE.ClampToEdgeWrapping; qMap.needsUpdate = true;   // where the reference has cloud (red: its brightness, softened · alpha: fading to nothing at the picture's edges); filled in when the picture has loaded
   const Q_DP = 9.5, Q_ENT = [0.40, 0.43];                   // the landing's quasar: how far from the starting camera its heart stands · the point of its picture the camera makes for (the thick of the clouds, up and to the left of the torus)
   const ENT0 = new THREE.Vector3(0.4 * TAN_REF * ASP_REF + (Q_ENT[0] - 0.475) * 1.18 * 2 * TAN_REF, -0.04 * TAN_REF - (Q_ENT[1] - 0.565) * 1.18 * 2 * TAN_REF, -1).applyQuaternion(START.q).multiplyScalar(Q_DP + 0.3).add(START.C);   // that point in the world, as composed for a 16:9 screen
-  const VIA = STOPS.map((s, k) => s.P.clone().addScaledVector(REF[k].r, -1.5).addScaledVector(REF[k].u, -0.35).addScaledVector(REF[k].f, 1.1));
+  const VIA = STOPS.map((s, k) => s.P.clone().addScaledVector(REF[k].r, -1.5 * s.m).addScaledVector(REF[k].u, -0.35).addScaledVector(REF[k].f, 1.1));
   const pathTex = (() => { const pts = [START.C, ENT0]; REF.forEach((p, k) => { pts.push(p.C); pts.push(VIA[k]); }); pts.push(VIA[5].clone().add(V3(0, 0, -12)));
     const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), M = 3000, sm = []; for (let i = 0; i <= M; i++) sm.push(c.getPoint(i / M));
     const n = 256, d = new Uint16Array(n * 4); let j = 0;

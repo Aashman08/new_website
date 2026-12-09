@@ -695,11 +695,11 @@ $('#replay').addEventListener('click', (e) => { e.preventDefault(); replay(); })
     if (was < 0) { from = document.activeElement; sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add('on')); setTimeout(() => $('#sheet-close').focus({ preventScroll: true }), 60); } sync();
     const url = '#' + secs[i].id.slice(2); try { if (push && was < 0) history.pushState({ proj: i }, '', url); else history.replaceState({ proj: i }, '', url); } catch (e) {} }
   function closeSheet() { if (cur < 0) return; cur = -1; sheet.classList.remove('on'); sync(); hideT = setTimeout(() => { sheet.hidden = true; }, RM ? 0 : 460); if (from && from.focus) from.focus({ preventScroll: true }); }
-  // The Projects experience is a page of its own (projects-3/: the flight through the nebula, a star for each project). The button in the scroll
+  // The Projects experience is a page of its own (projects/: the flight through the nebula, a star for each project). The button in the scroll
   // goes there; each star's "View project" comes back here, straight onto that project's screen (?project=<id>); and closing that screen returns
   // to the star of whichever project is then showing. (The index list, #ppage, is what the button used to open. It is still here, under the
   // project screens, but nothing opens it on its own any more.)
-  const EXPERIENCE = 'projects-3/', deep = Q.has('project');
+  const EXPERIENCE = 'projects/', deep = Q.has('project');
   const leaveTo = (url) => { if (RM) { location.href = url; return; } root.classList.add('leaving'); setTimeout(() => { location.href = url; }, 360); };
   addEventListener('pageshow', (e) => { if (e.persisted) root.classList.remove('leaving'); });   // (come back to with the browser's Back button, the page may be shown again exactly as it was left: dimmed out)
   const leave = () => { if (deep && cur >= 0) { leaveTo(EXPERIENCE + '#' + secs[cur].id.slice(2)); return; } if (history.state && history.state.proj != null) history.back(); else closeSheet(); };            // closing goes back in the browser's history, so its Back button closes it too

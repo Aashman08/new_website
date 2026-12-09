@@ -137,7 +137,7 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const scrollMax = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
 // Where the visitor has asked to be: 0 the title, 1 to 6 the six projects. The frame loop flies the camera there at its own unhurried pace (see
 // vmax in frame()); sLive is where the camera actually is on the way.
-// Which star the page opens at: the title, unless the address names a project (…/projects-3/#satellite-fire). The address follows the visitor from star
+// Which star the page opens at: the title, unless the address names a project (…/projects/#satellite-fire). The address follows the visitor from star
 // to star, so coming back from a project's screen returns to the same star. A reload is different: it starts the page again from its title.
 const RELOADED = ((performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}).type === 'reload';
 if (RELOADED && location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
@@ -1246,7 +1246,7 @@ function boot() {
     stars(dt); sky.position.copy(cam.position); sky.material.uniforms.uT.value = time; lens.uniforms.uTime.value = time;
     composer.render(); quasar.draw();
   }
-  window.__p3 = { stats, sys: SYSM, lightU, bloom, cloud, compU, resolve, anU, calibrateQ, reset() { fresh = true; }, get gathered() { return gathered; }, get sE() { return sE; }, set sE(v) { sE = v; vE = 0; }, get size() { return [curRT.width, curRT.height, histA.width, histA.height]; }, setBudget(v) { BUDGET = v; sizeCloud(); }, frame: (t) => frame(t, true) };   // (for measuring; nothing on the page uses it)
+  window.__projects = { stats, sys: SYSM, lightU, bloom, cloud, compU, resolve, anU, calibrateQ, reset() { fresh = true; }, get gathered() { return gathered; }, get sE() { return sE; }, set sE(v) { sE = v; vE = 0; }, get size() { return [curRT.width, curRT.height, histA.width, histA.height]; }, setBudget(v) { BUDGET = v; sizeCloud(); }, frame: (t) => frame(t, true) };   // (for measuring; nothing on the page uses it)
   layout(sE); requestAnimationFrame((t) => { last = t; root.classList.add('ready'); frame(t); });
 }
 if (!renderer) layout(0);

@@ -710,61 +710,91 @@ export function createUI(app) {
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   svg.appendChild(path);
   /** items: [{key, name, sub, p: {x, y, visible}}] already projected; box: the free zone [x0, x1] for labels */
+  // The labels are kept steady (they flickered): each keeps its side of the screen until its point has crossed well past
+  // the middle, slides to a new height instead of jumping, is re-ordered only when two points have clearly swapped, and
+  // fades in and out (its leader too) instead of popping.
+  const coState = new Map();   // key -> {side, ord, y, a, live, lab, x, py}
+  let coLast = performance.now();
   const setCallouts = (items, box, minY, maxY, px) => {
-    const used = new Set();
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0, (now - coLast) / 1000));
+    coLast = now;
     const cxm = (box[0] + box[1]) / 2;
-    const side = (it) => (it.p.x < cxm ? 'L' : 'R');
+    const hyst = (box[1] - box[0]) * 0.15;
+    const kPos = 1 - Math.exp(-dt / 0.12);
+    const kFade = 1 - Math.exp(-dt / 0.18);
+    for (const st of coState.values()) st.live = false;
     const groups = {L: [], R: []};
     for (const it of items) {
       if (!it.p.visible) continue;
-      groups[side(it)].push(it);
+      let st = coState.get(it.key);
+      if (!st) {
+        st = {side: it.p.x < cxm ? 'L' : 'R', ord: it.p.y, y: null, a: 0};
+        coState.set(it.key, st);
+      }
+      // a label never jumps sides: if its point stays well over on the other half for 0.8 s, it fades out, moves while
+      // invisible, and fades back in there
+      const want = st.side === 'L' ? (it.p.x > cxm + hyst ? 'R' : 'L') : (it.p.x < cxm - hyst ? 'L' : 'R');
+      st.wait = want !== st.side ? (st.wait || 0) + dt : 0;
+      if (st.wait > 0.8) st.moving = true;
+      if (st.moving && st.a < 0.04) { st.side = want; st.moving = false; st.wait = 0; st.y = null; }
+      if (Math.abs(it.p.y - st.ord) > px * 2.5) st.ord = it.p.y;
+      st.live = true;
+      st.lab = `<b>${it.name}</b>${it.sub ? `<i>${it.sub}</i>` : ''}`;
+      st.x = it.p.x;
+      st.py = it.p.y;
+      it.st = st;
+      groups[st.side].push(it);
     }
-    let html = '';
     for (const sd of ['L', 'R']) {
-      const g = groups[sd].sort((a, b) => a.p.y - b.p.y);
+      const g = groups[sd].sort((a, b) => a.st.ord - b.st.ord);
       const gap = px * 3.9;
       let y = -1e9;
       for (const it of g) {
         y = Math.max(it.p.y - px * 1.0, y + gap, minY);
         it.ly = y;
       }
-      // pull back up if the stack ran off the bottom
       let over = (g.length ? g[g.length - 1].ly : 0) - maxY;
       for (let i = g.length - 1; i >= 0 && over > 0; i--) {
         g[i].ly -= over;
         if (i > 0 && g[i].ly - g[i - 1].ly < gap) over = gap - (g[i].ly - g[i - 1].ly);
         else over = 0;
       }
-      for (const it of g) {
-        const e = getCo(it.key);
-        const lab = `<b>${it.name}</b>${it.sub ? `<i>${it.sub}</i>` : ''}`;
-        if (e._k !== lab || e._px !== px) {
-          e._k = lab;
-          e._px = px;
-          e.innerHTML = lab;
-          e.style.display = '';
-          e._w = e.offsetWidth || px * 16;
-        }
-        if (e.style.display === 'none') e.style.display = '';
-        const wlab = e._w;
-        const lx = sd === 'L' ? box[0] : box[1] - wlab;
-        const lxs = `${lx.toFixed(0)}px`;
-        const tys = `${it.ly.toFixed(0)}px`;
-        if (e.style.left !== lxs) e.style.left = lxs;
-        if (e.style.top !== tys) e.style.top = tys;
-        const ta = sd === 'L' ? 'left' : 'right';
-        if (e.style.textAlign !== ta) e.style.textAlign = ta;
-        const ex = sd === 'L' ? box[0] + wlab + px * 0.6 : box[1] - wlab - px * 0.6;
-        const ey = it.ly + px * 1.0;
-        html += `<path d="M${ex.toFixed(1)} ${ey.toFixed(1)} L${(ex + (sd === 'L' ? px * 1.2 : -px * 1.2)).toFixed(1)} ${ey.toFixed(1)} L${it.p.x.toFixed(1)} ${it.p.y.toFixed(1)}"/><circle cx="${it.p.x.toFixed(1)}" cy="${it.p.y.toFixed(1)}" r="${(px * 0.28).toFixed(1)}"/>`;
-        used.add(it.key);
+      for (const it of g) it.st.y = it.st.y == null ? it.ly : it.st.y + (it.ly - it.st.y) * kPos;
+    }
+    let html = '';
+    for (const [key, st] of coState) {
+      st.a += ((st.live && !st.moving ? 1 : 0) - st.a) * kFade;
+      const e = getCo(key);
+      if (st.a < 0.01 && !st.live) {
+        if (e.style.display !== 'none') e.style.display = 'none';
+        coState.delete(key);
+        continue;
       }
+      if (e._k !== st.lab || e._px !== px) {
+        e._k = st.lab;
+        e._px = px;
+        e.innerHTML = st.lab;
+        e.style.display = '';
+        e._w = e.offsetWidth || px * 16;
+      }
+      if (e.style.display === 'none') e.style.display = '';
+      const sd = st.side;
+      const wlab = e._w;
+      const lx = sd === 'L' ? box[0] : box[1] - wlab;
+      e.style.left = `${lx.toFixed(1)}px`;
+      e.style.top = `${st.y.toFixed(1)}px`;
+      e.style.textAlign = sd === 'L' ? 'left' : 'right';
+      e.style.opacity = st.a.toFixed(3);
+      const ex = sd === 'L' ? box[0] + wlab + px * 0.6 : box[1] - wlab - px * 0.6;
+      const ey = st.y + px * 1.0;
+      html += `<g opacity="${st.a.toFixed(3)}"><path d="M${ex.toFixed(1)} ${ey.toFixed(1)} L${(ex + (sd === 'L' ? px * 1.2 : -px * 1.2)).toFixed(1)} ${ey.toFixed(1)} L${st.x.toFixed(1)} ${st.py.toFixed(1)}"/><circle cx="${st.x.toFixed(1)}" cy="${st.py.toFixed(1)}" r="${(px * 0.28).toFixed(1)}"/></g>`;
     }
     if (path._k !== html) {
       path._k = html;
       path.innerHTML = html;
     }
-    for (const [k, e] of coEls) if (!used.has(k) && e.style.display !== 'none') e.style.display = 'none';
+    for (const [k, e] of coEls) if (!coState.has(k) && e.style.display !== 'none') e.style.display = 'none';
   };
 
   // ------------------------------------------------------------------------------------------ the frame

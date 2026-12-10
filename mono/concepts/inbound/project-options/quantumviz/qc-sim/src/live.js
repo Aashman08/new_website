@@ -274,6 +274,7 @@ export function runLive() {
   }, {passive: false});
 
   // ------------------------------------------------------------------------------------------ the frame
+  let labelsOn = false, labelsView = null;   // the labels' on/off state, with hysteresis
   const camPose = {tx: 0, ty: 0, tz: 0, az: 0, el: 0, d: 1, sx: 0, sy: 0};
   const draw = (dt, snap) => {
     const S = at(s);
@@ -305,7 +306,9 @@ export function runLive() {
     st.frame(S, vis, camPose);
     // the callouts for the view being shown
     const vv = V[cam.view];
-    const near = vv && Math.abs(Math.log(cam.d / vv.d)) < 0.4 && Math.hypot(cam.tx - vv.tx, cam.ty - vv.ty, cam.tz - vv.tz) < 0.25 * Math.max(0.2, vv.d);
+    if (labelsView !== cam.view) { labelsView = cam.view; labelsOn = false; }
+    if (vv) { const lg = Math.abs(Math.log(cam.d / vv.d)), off3 = Math.hypot(cam.tx - vv.tx, cam.ty - vv.ty, cam.tz - vv.tz) / Math.max(0.2, vv.d); labelsOn = labelsOn ? lg < 0.65 && off3 < 0.4 : lg < 0.4 && off3 < 0.25; } else labelsOn = false;   // (on once arrived, off only once clearly gone)
+    const near = labelsOn;
     const list = near ? CO[cam.view].slice(0, tall ? 4 : compact ? 6 : 9) : [];
     const items = list.filter(([key]) => A[key]).map(([key, name, sub]) => ({key: cam.view + key, name, sub, p: st.project(A[key])}));
     const boxL = (tall ? 1.2 : compact ? 31 : 36) * px;

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantumViz — title options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&family=Poppins:wght@500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#e5b556;--copper:#cc7e3e;--ink:#f3efe6;--pad:8vw}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:var(--ink);font-family:Inter,system-ui,sans-serif;font-optical-sizing:auto;-webkit-font-smoothing:antialiased}
+.opt{padding:9vh var(--pad) 8vh;border-bottom:1px solid rgba(243,239,230,.1)}
+.lab{display:flex;gap:16px;align-items:baseline;margin-bottom:28px;font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:rgba(243,239,230,.5)}
+.lab b{color:var(--gold);font-weight:600}
+.t{margin:0;font-size:clamp(3rem,6.4vw,7rem);line-height:1.02;color:var(--ink)}
+.sub{margin:22px 0 0;max-width:26em;font-size:clamp(1.25rem,2vw,2.1rem);line-height:1.38;color:rgba(243,239,230,.78)}
+.g{background:linear-gradient(100deg,var(--gold) 10%,var(--copper) 92%);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* A: semibold, all white, tight */
+.a .t{font-weight:600;letter-spacing:-.045em}
+/* B: regular weight, large, "Viz" solid gold */
+.b .t{font-weight:400;letter-spacing:-.04em}.b .t span{color:var(--gold)}
+/* C: medium, all white, short gold rule under it */
+.c .t{font-weight:500;letter-spacing:-.04em}.c .t::after{content:"";display:block;width:72px;height:2px;margin-top:28px;background:linear-gradient(90deg,var(--gold),var(--copper))}
+/* D: the whole word in the gold-to-copper gradient, semibold */
+.d .t{font-weight:600;letter-spacing:-.045em}
+/* E: uppercase wordmark, tracked out, smaller */
+.e .t{font-weight:600;font-size:clamp(2.2rem,4.4vw,4.8rem);letter-spacing:.06em;text-transform:uppercase}.e .t span{color:var(--gold)}
+/* F: two weights: "Quantum" light, "Viz" heavy */
+.f .t{letter-spacing:-.04em}.f .t .l{font-weight:300}.f .t .h{font-weight:800}
+/* G: monospace, technical */
+.gm .t{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:700;font-size:clamp(2.6rem,5.4vw,6rem);letter-spacing:-.04em}.gm .t span{color:var(--gold)}
+/* H: in the spirit of the product's own logo (geometric, gradient), in the page's gold */
+.h .t{font-family:Poppins,Inter,sans-serif;font-weight:600;letter-spacing:-.02em}
+</style>
+</head>
+<body>
+<section class="opt"><div class="lab"><b>Now</b><span>Inter Display Bold, "Viz" gold gradient</span></div><h2 class="t" style="font-weight:700;letter-spacing:-.035em">Quantum<span class="g">Viz</span></h2><p class="sub">AI-powered quantum circuit design through natural language and interactive 3D visualization</p></section>
+<section class="opt a"><div class="lab"><b>A</b><span>Semibold, all white, tight</span></div><h2 class="t">QuantumViz</h2><p class="sub">AI-powered quantum circuit design through natural language and interactive 3D visualization</p></section>
+<section class="opt b"><div class="lab"><b>B</b><span>Regular weight, "Viz" solid gold</span></div><h2 class="t">Quantum<span>Viz</span></h2><p class="sub">AI-powered quantum circuit design through natural language and interactive 3D visualization</p></section>
+<section class="opt c"><div class="lab"><b>C</b><span>Medium, all white, short gold rule</span></div><h2 class="t">QuantumViz</h2><p class="sub">AI-powered quantum circuit design through natural language and interactive 3D visualization</p></section>
+<section class="opt d"><div class="lab"><b>D</b><span>Whole word in the gold gradient, semibold</span></div><h2 class="t"><span class="g">QuantumViz</span></h2><p class="sub">AI-powered quantum circuit design through natural language and interactive 3D visualization</p></section>
+<section class="opt e"><div class="lab"><b>E</b><span>Uppercase wordmark, tracked out</span></div><h2 class="t">Quantum<span>Viz</span></h2><p class="sub">AI-powered quantum circuit design through natural language and interactive 3D visualization</p></section>
+<section class="opt f"><div class="lab"><b>F</b><span>Two weights: light "Quantum", heavy "Viz"</span></div><h2 class="t"><span class="l">Quantum</span><span class="h">Viz</span></h2><p class="sub">AI-powered quantum circuit design through natural language and interactive 3D visualization</p></section>
+<section class="opt gm"><div class="lab"><b>G</b><span>Monospace, technical (JetBrains Mono)</span></div><h2 class="t">Quantum<span>Viz</span></h2><p class="sub">AI-powered quantum circuit design through natural language and interactive 3D visualization</p></section>
+<section class="opt h"><div class="lab"><b>H</b><span>Like the product's own logo (geometric, Poppins), gold gradient</span></div><h2 class="t"><span class="g">QuantumViz</span></h2><p class="sub">AI-powered quantum circuit design through natural language and interactive 3D visualization</p></section>
+</body>
+</html>

@@ -541,10 +541,10 @@ function drawBackdrop(t, sy, sp, fN) {
     for (const [r, a, col] of [[.62, .20, '110,70,240'], [.2, .34, '150,110,255'], [.045, .85, '235,225,255']]) { const g = gx.createRadialGradient(cx, cy, 0, cx, cy, r * mx);
       g.addColorStop(0, 'rgba(' + col + ',' + (a * br).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); gx.fillStyle = g; gx.fillRect(0, 0, w, h); }
     gx.globalCompositeOperation = 'source-over';
-  } else {                                                                 // quiet: a violet glow, strongest on arrival, fading as you read
-    const inten = .2 + .8 * (1 - sst(0, 1.25, sy / VH)) + .15 * sst(.85, 1, sp);
+  } else {                                                                 // quiet: a violet glow, held at the same strength all the way down (it used to fade as you read: the user did not want that)
+    const inten = 1;
     gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#030208'; gx.fillRect(0, 0, w, h); gx.globalCompositeOperation = 'lighter';
-    for (const b of BLOBS) { const x = (b.x + b.ax * Math.sin(t * b.fx * TAU + b.ph)) * w, y = (b.y + b.ay * Math.cos(t * b.fy * TAU + b.ph) - sp * .3) * h, g = gx.createRadialGradient(x, y, 0, x, y, b.r * mx), a = b.a * inten;
+    for (const b of BLOBS) { const x = (b.x + b.ax * Math.sin(t * b.fx * TAU + b.ph)) * w, y = (b.y + b.ay * Math.cos(t * b.fy * TAU + b.ph)) * h, g = gx.createRadialGradient(x, y, 0, x, y, b.r * mx), a = b.a * inten;
       g.addColorStop(0, 'rgba(' + b.c + ',' + a.toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + b.c + ',0)'); gx.fillStyle = g; gx.fillRect(0, 0, w, h); }
     gx.globalCompositeOperation = 'source-over';
   }
